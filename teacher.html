@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>教师工作台 · 教务选课系统</title>
+<link rel="stylesheet" href="/assets/app.css?v=20261204">
+<style>
+.stats{display:flex;gap:16px;margin-bottom:22px}
+.stat{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 24px;
+  box-shadow:var(--shadow);flex:1}
+.stat .k{font-size:12px;color:var(--muted);margin-bottom:6px}
+.stat .v{font-size:26px;font-weight:700;color:var(--primary)}
+.stat .v small{font-size:13px;color:var(--muted);font-weight:400;margin-left:4px}
+.table{width:100%;border-collapse:collapse;font-size:14px;background:#fff;
+  border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+.table th{text-align:left;padding:13px 16px;background:#f9fafb;color:var(--muted);
+  font-weight:500;font-size:13px;border-bottom:1px solid var(--border)}
+.table td{padding:13px 16px;border-bottom:1px solid var(--border);vertical-align:middle}
+.table tr:last-child td{border-bottom:none}
+.table tr:hover td{background:#fafbff}
+.mini{height:6px;background:#eef2f7;border-radius:3px;overflow:hidden;width:90px;display:inline-block;vertical-align:middle}
+.mini>i{display:block;height:100%;background:var(--primary);border-radius:3px}
+.drawer{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;
+  align-items:flex-end;justify-content:center;z-index:50}
+.drawer.show{display:flex}
+.panel{background:#fff;width:min(760px,100%);max-height:78vh;border-radius:18px 18px 0 0;
+  padding:24px 26px 10px;overflow:auto;animation:up .22s ease}
+@keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+.panel h3{font-size:17px;margin-bottom:4px}
+.panel .sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+.panel .close{position:absolute;right:26px;top:20px;cursor:pointer;color:var(--muted);font-size:20px;background:none;border:none}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="nav-inner">
+  <div class="brand">🎓 教务选课系统<span>教师工作台</span></div>
+  <div class="nav-right">
+    <span id="who"></span>
+    <a class="btn btn-ghost btn-sm" href="/password.html">改密码</a>
+    <button class="btn btn-ghost btn-sm" id="out">退出</button>
+  </div>
+</div></nav>
+
+<div class="wrap">
+  <div class="page-title">我的授课</div>
+  <div class="page-sub" id="sub">正在加载…</div>
+
+  <div class="stats">
+    <div class="stat"><div class="k">授课门数</div><div class="v" id="n1">0</div></div>
+    <div class="stat"><div class="k">累计选课人次</div><div class="v" id="n2">0</div></div>
+    <div class="stat"><div class="k">整体选课率</div><div class="v" id="n3">0<small>%</small></div></div>
+  </div>
+
+  <div id="box"></div>
+</div>
+
+<div class="drawer" id="drawer">
+  <div class="panel">
+    <button class="close" id="x">✕</button>
+    <h3 id="dt">选课名单</h3>
+    <div class="sub" id="ds"></div>
+    <a class="btn btn-ghost btn-sm" id="dexport" style="display:none;margin:-10px 0 14px">↓ 导出名单 CSV</a>
+    <div id="dlist"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => (n||0).toLocaleString();
+function toast(m,t=''){const e=$('#toast');e.textContent=m;e.className='toast show '+t;
+  clearTimeout(e._t);e._t=setTimeout(()=>e.className='toast '+t,2400);}
+
+let DATA = null;
+
+(async () => {
+  const r = await fetch('/api/me');
+  if (r.status === 401) return location.href = '/login.html';
+  const me = await r.json();
+  if (me.role !== 'teacher') { alert('请用教师账号登录'); return location.href = '/login.html'; }
+  $('#who').textContent = me.name;
+  load();
+})();
+
+async function load(){
+  const j = await (await fetch('/api/teacher-courses')).json();
+  if (j.code !== 0) { $('#sub').textContent = j.msg || '加载失败'; return; }
+  DATA = j;
+  $('#n1').textContent = j.total;
+  $('#n2').textContent = fmt(j.sum_picked);
+  const rate = j.sum_cap > 0 ? (j.sum_picked * 100 / j.sum_cap).toFixed(1) : '0';
+  $('#n3').innerHTML = rate + '<small>%</small>';
+  $('#sub').textContent = j.total ? ('共 ' + j.total + ' 门课程，点击「查看名单」可查看选课学生') : '暂无课程';
+
+  if (!j.items.length) {
+    $('#box').innerHTML = '<div class="empty"><div class="ico">📖</div>还没有分配课程</div>';
+    return;
+  }
+  $('#box').innerHTML = `<table class="table">
+    <thead><tr>
+      <th>课程</th><th>时间</th><th>地点</th><th>学分</th>
+      <th>选课 / 容量</th><th>进度</th><th style="text-align:right">操作</th>
+    </tr></thead><tbody>${j.items.map(c=>`<tr>
+      <td><b>${esc(c.name)}</b><div style="font-size:12px;color:var(--muted)">${c.course_id}</div></td>
+      <td>${esc(c.schedule||'—')}</td>
+      <td>${esc(c.location||'—')}</td>
+      <td>${c.credit}</td>
+      <td><b>${fmt(c.picked)}</b> / ${fmt(c.capacity)}</td>
+      <td><span class="mini"><i style="width:${Math.min(100,c.percent)}%"></i></span>
+          <span style="font-size:12px;color:var(--muted);margin-left:6px">${c.percent}%</span></td>
+      <td style="text-align:right">
+        <button class="btn btn-ghost btn-sm" data-id="${c.course_id}" data-name="${esc(c.name)}">查看名单</button>
+      </td>
+    </tr>`).join('')}</tbody></table>`;
+
+  $('#box').querySelectorAll('button[data-id]').forEach(b=>{
+    b.onclick = () => openDrawer(parseInt(b.dataset.id,10), b.dataset.name);
+  });
+}
+
+async function openDrawer(cid, name){
+  $('#dt').textContent = name + ' · 选课名单';
+  $('#ds').textContent = '加载中…';
+  $('#dlist').innerHTML = '';
+  $('#drawer').classList.add('show');
+
+  const j = await (await fetch('/api/teacher-students?course_id=' + cid)).json();
+  if (j.code !== 0) { $('#ds').textContent = j.msg || '加载失败'; return; }
+  const c = j.course;
+  $('#ds').textContent = `选课 ${j.items.length} 人 / 容量 ${c.capacity}`;
+  const dx = $('#dexport');
+  dx.href = '/api/teacher-export?course_id=' + cid;
+  dx.style.display = 'inline-block';
+  if (!j.items.length) {
+    $('#dlist').innerHTML = '<div class="empty" style="padding:30px"><div class="ico">👤</div>还没有学生选课</div>';
+    return;
+  }
+  $('#dlist').innerHTML = `<table class="table">
+    <thead><tr><th>#</th><th>学号</th><th>姓名</th><th>选课时间</th><th style="width:150px">成绩</th></tr></thead>
+    <tbody>${j.items.map((s,i)=>`<tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td>${esc(s.student_id)}</td>
+      <td>${s.real_name ? esc(s.real_name) : '<span style="color:#9ca3af">未注册</span>'}</td>
+      <td style="color:var(--muted);font-size:13px">${esc(s.created_at)}</td>
+      <td><input class="sc" data-sid="${esc(s.student_id)}" data-cid="${c.course_id}"
+            value="${s.score === null || s.score === undefined ? '' : s.score}"
+            placeholder="未录入" maxlength="5"
+            style="width:64px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+          <button class="btn btn-ghost btn-sm sc-save" data-sid="${esc(s.student_id)}"
+            data-cid="${c.course_id}" style="margin-left:4px">保存</button>
+      </td>
+    </tr>`).join('')}</tbody></table>`;
+  $('#dlist').querySelectorAll('.sc-save').forEach(b => {
+    b.onclick = () => saveScore(b.dataset.cid, b.dataset.sid, b);
+  });
+}
+
+async function saveScore(cid, sid, btn){
+  const inp = btn.parentElement.querySelector('.sc');
+  const raw = inp.value.trim();
+  btn.disabled = true; btn.textContent = '…';
+  try {
+    const r = await fetch('/api/teacher-score', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({course_id:Number(cid), student_id:sid, score: raw === '' ? null : Number(raw)})});
+    const j = await r.json();
+    if (j.code === 0) toast('成绩已保存', 'ok');
+    else toast(j.msg || '保存失败', 'err');
+  } catch(e) { toast('网络错误：' + e.message, 'err'); }
+  btn.disabled = false; btn.textContent = '保存';
+}
+
+$('#x').onclick = () => $('#drawer').classList.remove('show');
+$('#drawer').onclick = e => { if (e.target.id === 'drawer') $('#drawer').classList.remove('show'); };
+$('#out').onclick = async () => { await fetch('/api/logout'); location.href = '/login.html'; };
+</script>
+</body>
+</html>

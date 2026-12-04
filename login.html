@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登录 · 教务选课系统</title>
+<link rel="stylesheet" href="/assets/app.css?v=20261204">
+<style>
+body{display:flex;align-items:center;justify-content:center;min-height:100vh;
+  background:linear-gradient(135deg,#eff6ff 0%,#f5f7fb 50%,#f0fdf4 100%)}
+.login{width:100%;max-width:400px;padding:20px}
+.panel{background:#fff;border-radius:16px;padding:36px 32px;
+  box-shadow:0 10px 40px rgba(37,99,235,.10);border:1px solid var(--border)}
+.logo{width:52px;height:52px;border-radius:14px;background:var(--primary);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 18px}
+h1{font-size:22px;text-align:center;margin-bottom:6px}
+.sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:28px}
+.field{margin-bottom:16px}
+.label{display:block;font-size:13px;font-weight:500;margin-bottom:6px}
+.hint{margin-top:22px;padding:12px 14px;background:#f9fafb;border-radius:8px;
+  font-size:12px;color:var(--muted);line-height:1.9}
+.hint b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="login">
+  <div class="panel">
+    <div class="logo">🎓</div>
+    <h1>教务选课系统</h1>
+    <p class="sub">Course Enrollment System</p>
+    <form id="f">
+      <div class="field">
+        <label class="label" for="u">账号</label>
+        <input class="input" id="u" placeholder="学号 / 工号 / admin" autocomplete="username">
+      </div>
+      <div class="field">
+        <label class="label" for="p">密码</label>
+        <input class="input" id="p" type="password" placeholder="请输入密码" autocomplete="current-password">
+      </div>
+      <button class="btn btn-primary" style="width:100%;padding:11px" id="btn">登 录</button>
+    </form>
+    <div style="text-align:center;margin-top:14px;font-size:13px;color:#64748b">还没有账号？<a href="/register.html" style="color:#2563eb;text-decoration:none">学生注册</a></div>
+    <div class="hint">
+      <b>演示账号</b><br>
+      学生 20260001 / Stu@2026<br>
+      教师 t1001 / Teach@2026<br>
+      管理员 admin / Admin@2026
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+function toast(m, t='') { const e=$('#toast'); e.textContent=m; e.className='toast show '+t;
+  clearTimeout(e._t); e._t=setTimeout(()=>e.className='toast '+t,2400); }
+const HOME = { student:'/student.html', teacher:'/teacher.html', admin:'/admin.html' };
+$('#f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const u = $('#u').value.trim(), p = $('#p').value;
+  if (!u || !p) return toast('请填写账号和密码', 'err');
+  $('#btn').disabled = true; $('#btn').textContent = '登录中…';
+ try {
+    const r = await fetch('/api/login', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify({username:u,password:p})});
+    const j = await r.json();
+    if (j.code === 0) { toast('欢迎回来，'+j.name, 'ok');
+      setTimeout(()=>location.href=HOME[j.role]||'/student.html', 500); }
+    else { toast(j.msg||'登录失败','err'); $('#btn').disabled=false; $('#btn').textContent='登 录'; }
+  } catch (err) {
+    toast('网络错误：'+err.message,'err'); $('#btn').disabled=false; $('#btn').textContent='登 录';
+  }
+});
+</script>
+</body>
+</html>

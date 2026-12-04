@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>课程列表 · 教务选课系统</title>
+<link rel="stylesheet" href="/assets/app.css?v=20261204">
+<style>
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.toolbar .input{flex:1;min-width:200px}
+.toolbar select.input{flex:0 0 180px}
+.remain{font-size:12px;color:var(--muted)}
+.remain b{color:var(--text);font-weight:600}
+.pager{display:flex;gap:8px;justify-content:center;margin-top:28px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="nav-inner">
+  <div class="brand">🎓 教务选课系统<span>学生端</span></div>
+  <div class="nav-right">
+    <span id="who" style="color:var(--muted);font-size:13px"></span>
+    <a class="btn btn-ghost btn-sm" href="/my.html">我的课表</a>
+    <a class="btn btn-ghost btn-sm" href="/password.html">改密码</a>
+    <button class="btn btn-ghost btn-sm" id="out">退出</button>
+  </div>
+</div></nav>
+<div class="wrap">
+  <div class="page-title">课程列表</div>
+  <div class="page-sub">共 <b id="total">0</b> 门课程可浏览</div>
+  <div class="toolbar">
+    <input class="input" id="kw" placeholder="搜索课程名称或教师姓名…">
+    <select class="input" id="dept">
+      <option value="">全部院系</option>
+      <option>计算机学院</option><option>软件学院</option><option>数学学院</option>
+      <option>物理学院</option><option>外国语学院</option><option>马克思主义学院</option>
+    </select>
+    <button class="btn btn-primary" id="search">搜索</button>
+  </div>
+  <div class="grid" id="list"></div>
+  <div class="pager" id="pager"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+let ME=null, PAGE=1, SIZE=12, TOTAL=0;
+function toast(m,t=''){const e=$('#toast');e.textContent=m;e.className='toast show '+t;
+  clearTimeout(e._t);e._t=setTimeout(()=>e.className='toast '+t,2400);}
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function boot(){
+  const r = await fetch('/api/me');
+  if (r.status===401) return location.href='/login.html';
+  ME = await r.json();
+  $('#who').textContent = ME.name + '（' + ME.sid + '）';
+  load();
+}
+async function load(){
+  const q = new URLSearchParams({page:PAGE,size:SIZE,kw:$('#kw').value.trim(),dept:$('#dept').value});
+  $('#list').innerHTML = '<div class="empty" style="grid-column:1/-1">加载中…</div>';
+  try{
+    const j = await (await fetch('/api/course-list?'+q)).json();
+    TOTAL = j.total||0; $('#total').textContent = TOTAL;
+    render(j.items||[]); pager();
+  }catch(e){
+    $('#list').innerHTML='<div class="empty" style="grid-column:1/-1">加载失败：'+esc(e.message)+'</div>';
+  }
+}
+function render(items){
+  if(!items.length){
+    $('#list').innerHTML='<div class="empty" style="grid-column:1/-1"><div class="ico">📭</div>没有匹配的课程</div>';
+    return;
+  }
+  $('#list').innerHTML = items.map(c=>{
+    const p=Math.min(100,c.percent||0);
+    const cls=p>=100?'full':(p>=80?'warn':'');
+    const full=c.remain<=0;
+    return `<div class="course-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+        <h3>${esc(c.name)}</h3><span class="tag">${c.credit} 学分</span></div>
+      <div class="course-meta">👤 ${esc(c.teacher)}${c.title?' · '+esc(c.title):''}</div>
+      <div class="course-meta">🏫 ${esc(c.dept||'—')}</div>
+      <div class="course-meta">🕐 ${esc(c.schedule||'待定')}　📍 ${esc(c.location||'待定')}</div>
+      <div class="bar ${cls}"><i style="width:${p}%"></i></div>
+      <div class="remain">已选 <b>${c.enrolled}</b> / ${c.capacity}　剩余 <b>${c.remain}</b></div>
+      <div class="card-foot">
+        <a class="btn btn-ghost btn-sm" href="/course.html?id=${c.course_id}">查看详情</a>
+        <button class="btn btn-primary btn-sm" data-id="${c.course_id}" ${full?'disabled':''}>
+          ${full?'已满':'选课'}</button>
+      </div></div>`;
+}).join('');
+  $('#list').querySelectorAll('button[data-id]').forEach(b=>{
+    b.onclick=()=>enroll(parseInt(b.dataset.id,10),b);
+  });
+}
+async function enroll(cid,btn){
+  if(!ME.sid) return toast('当前账号不是学生','err');
+  btn.disabled=true; const old=btn.textContent; btn.textContent='提交中…';
+  try{
+    const r=await fetch('/api/enroll',{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({student_id:ME.sid,course_id:cid})});
+    const j=await r.json();
+    if(j.code===0){ toast('选课成功','ok'); setTimeout(load,600); return; }
+    if(r.status===202||j.code===202) toast('当前人数较多，已进入排队，请稍后重试','');
+    else toast(j.msg||'选课失败','err');
+  }catch(e){ toast('网络错误：'+e.message,'err'); }
+  btn.disabled=false; btn.textContent=old;
+}
+function pager(){
+  const pages=Math.max(1,Math.ceil(TOTAL/SIZE));
+  if(pages<=1){ $('#pager').innerHTML=''; return; }
+  let h=`<button class="btn btn-ghost btn-sm" ${PAGE<=1?'disabled':''} data-p="${PAGE-1}">上一页</button>`;
+  for(let i=1;i<=pages;i++){
+    if(i===1||i===pages||Math.abs(i-PAGE)<=2)
+      h+=`<button class="btn ${i===PAGE?'btn-primary':'btn-ghost'} btn-sm" data-p="${i}">${i}</button>`;
+    else if(Math.abs(i-PAGE)===3) h+='<span style="padding:0 6px;color:var(--muted)">…</span>';
+  }
+  h+=`<button class="btn btn-ghost btn-sm" ${PAGE>=pages?'disabled':''} data-p="${PAGE+1}">下一页</button>`;
+  $('#pager').innerHTML=h;
+  $('#pager').querySelectorAll('button[data-p]').forEach(b=>{
+    b.onclick=()=>{PAGE=parseInt(b.dataset.p,10);load();window.scrollTo({top:0,behavior:'smooth'});};
+  });
+}
+$('#search').onclick=()=>{PAGE=1;load();};
+$('#kw').addEventListener('keydown',e=>{if(e.key==='Enter'){PAGE=1;load();}});
+$('#out').onclick=async()=>{await fetch('/api/logout');location.href='/login.html';};
+boot();
+</script>
+</body>
+</html>

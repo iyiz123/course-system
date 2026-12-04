@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>课程详情 · 教务选课系统</title>
+<link rel="stylesheet" href="/assets/app.css?v=20261204">
+<style>
+.hero{background:#fff;border-radius:16px;padding:32px;border:1px solid var(--border);
+  box-shadow:var(--shadow);margin-bottom:20px}
+.hero h1{font-size:26px;margin-bottom:10px}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 20px}
+.chip{padding:6px 14px;background:#f3f6fa;border-radius:8px;font-size:13px;color:var(--muted)}
+.chip b{color:var(--text);font-weight:600}
+.bigbar{height:10px;background:#eef2f7;border-radius:5px;overflow:hidden;margin:14px 0 8px}
+.bigbar>i{display:block;height:100%;background:var(--primary);border-radius:5px}
+.section{background:#fff;border-radius:16px;padding:28px 32px;border:1px solid var(--border);
+  box-shadow:var(--shadow);margin-bottom:20px}
+.section h2{font-size:16px;margin-bottom:14px;color:var(--text)}
+.section p{font-size:14px;color:#374151;line-height:1.9}
+.tcard{display:flex;gap:16px;align-items:center}
+.tavatar{width:56px;height:56px;border-radius:50%;background:var(--primary-light);
+  color:var(--primary);display:flex;align-items:center;justify-content:center;
+  font-size:22px;font-weight:600;flex:0 0 56px}
+.actions{display:flex;gap:12px;margin-top:24px}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="nav-inner">
+  <div class="brand">🎓 教务选课系统<span>课程详情</span></div>
+  <div class="nav-right">
+    <a class="btn btn-ghost btn-sm" href="/student.html">← 返回列表</a>
+    <a class="btn btn-ghost btn-sm" href="/my.html">我的课表</a>
+  </div>
+</div></nav>
+<div class="wrap" id="wrap">
+  <div class="empty">加载中…</div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m,t=''){const e=$('#toast');e.textContent=m;e.className='toast show '+t;
+  clearTimeout(e._t);e._t=setTimeout(()=>e.className='toast '+t,2400);}
+const ID = new URLSearchParams(location.search).get('id');
+let ME = null;
+
+(async function(){
+  const r = await fetch('/api/me');
+  if (r.status === 401) return location.href = '/login.html';
+  ME = await r.json();
+  const j = await (await fetch('/api/course-detail?id=' + ID)).json();
+  if (j.code !== 0) {
+    $('#wrap').innerHTML = '<div class="empty"><div class="ico">🚫</div>' + esc(j.msg) + '</div>';
+    return;
+  }
+  render(j.item);
+})();
+
+
+function render(c){
+  const p = Math.min(100, c.percent || 0);
+  const full = c.remain <= 0;
+  $('#wrap').innerHTML = `
+  <div class="hero">
+    <h1>${esc(c.name)}</h1>
+    <div class="chips">
+      <span class="chip">学分 <b>${c.credit}</b></span>
+      <span class="chip">时间 <b>${esc(c.schedule||'待定')}</b></span>
+      <span class="chip">地点 <b>${esc(c.location||'待定')}</b></span>
+      <span class="chip">已选 <b>${c.enrolled}</b> / ${c.capacity}</span>
+      <span class="chip">剩余 <b>${c.remain}</b></span>
+    </div>
+    <div class="bigbar"><i style="width:${p}%"></i></div>
+    <div style="font-size:12px;color:var(--muted)">选课进度 ${p}%</div>
+    <div class="actions">
+      <button class="btn btn-primary" id="enroll" ${full?'disabled':''}>${full?'名额已满':'立即选课'}</button>
+      <a class="btn btn-ghost" href="/student.html">返回列表</a>
+    </div>
+  </div>
+  <div class="section">
+    <h2>任课教师</h2>
+    <div class="tcard">
+      <div class="tavatar">${esc((c.tname||c.teacher||'?').charAt(0))}</div>
+      <div>
+        <div style="font-size:16px;font-weight:600">${esc(c.tname||c.teacher)} <span class="tag">${esc(c.title||'')}</span></div>
+        <div style="font-size:13px;color:var(--muted);margin-top:4px">${esc(c.dept||'')}</div>
+        <div style="font-size:13px;color:#4b5563;margin-top:8px">${esc(c.tintro||'暂无教师简介')}</div>
+      </div>
+    </div>
+  </div>
+  <div class="section">
+    <h2>课程简介</h2>
+    <p>${esc(c.intro||'暂无简介')}</p>
+  </div>`;
+
+  const btn = $('#enroll');
+  if (btn) btn.onclick = () => doEnroll(btn, c.course_id);
+}
+
+async function doEnroll(btn, cid){
+  if (!ME.sid) return toast('当前账号不是学生', 'err');
+  btn.disabled = true; const old = btn.textContent; btn.textContent = '提交中…';
+  try {
+    const r = await fetch('/api/enroll', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({student_id: ME.sid, course_id: cid})});
+    const j = await r.json();
+    if (j.code === 0) { toast('选课成功', 'ok'); setTimeout(()=>location.reload(), 700); return; }
+    if (r.status === 202 || j.code === 202) toast('人数较多，已进入排队，请稍后重试', '');
+    else toast(j.msg || '选课失败', 'err');
+  } catch(e) { toast('网络错误：' + e.message, 'err'); }
+  btn.disabled = false; btn.textContent = old;
+}
+</script>
+</body>
+</html>

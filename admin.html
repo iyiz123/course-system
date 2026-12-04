@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>管理工作台 · 教务选课系统</title>
+<link rel="stylesheet" href="/assets/app.css?v=20261204">
+<style>
+.stats{display:flex;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.stat{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 22px;
+  box-shadow:var(--shadow);flex:1 1 180px}
+.stat .k{font-size:12px;color:var(--muted);margin-bottom:6px}
+.stat .v{font-size:26px;font-weight:700;color:var(--primary)}
+.toolbar{display:flex;gap:12px;margin-bottom:16px;align-items:center;flex-wrap:wrap}
+.toolbar .grow{flex:1}
+.table{width:100%;border-collapse:collapse;font-size:14px;background:#fff;
+  border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+.table th{text-align:left;padding:13px 14px;background:#f9fafb;color:var(--muted);
+  font-weight:500;font-size:13px;border-bottom:1px solid var(--border);white-space:nowrap}
+.table td{padding:12px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+.table tr:last-child td{border-bottom:none}
+.table tr:hover td{background:#fafbff}
+.table .cid{font-size:12px;color:var(--muted)}
+.ops{display:flex;gap:6px;justify-content:flex-end}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;
+  align-items:center;justify-content:center;z-index:60;padding:20px}
+.modal.show{display:flex}
+.dialog{background:#fff;width:min(640px,100%);max-height:90vh;overflow:auto;
+  border-radius:18px;padding:28px 30px;position:relative;animation:pop .18s ease}
+@keyframes pop{from{transform:scale(.96);opacity:.7}to{transform:none;opacity:1}}
+.dialog h3{font-size:18px;margin-bottom:6px}
+.dialog .sub{font-size:12px;color:var(--muted);margin-bottom:20px}
+.dialog .close{position:absolute;right:22px;top:20px;border:none;background:none;
+  font-size:20px;color:var(--muted);cursor:pointer}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+.form .full{grid-column:1/-1}
+.form label{display:block;font-size:13px;color:#374151;margin-bottom:6px}
+.form label .req{color:#dc2626}
+.form .input,.form select,.form textarea{width:100%;padding:9px 12px;border:1px solid var(--border);
+  border-radius:8px;font-size:14px;font-family:inherit;background:#fff;color:var(--text)}
+.form textarea{min-height:84px;resize:vertical;line-height:1.7}
+.form .input:focus,.form select:focus,.form textarea:focus{outline:none;
+  border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.dialog .foot{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.pager{display:flex;justify-content:center;gap:8px;margin-top:20px;flex-wrap:wrap}
+.pager button{padding:6px 12px;border:1px solid var(--border);background:#fff;border-radius:8px;
+  cursor:pointer;font-size:13px;color:var(--text)}
+.pager button.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+.pager button:disabled{opacity:.4;cursor:not-allowed}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="nav-inner">
+  <div class="brand">🎓 教务选课系统<span>管理工作台</span></div>
+  <div class="nav-right">
+    <a class="btn btn-ghost btn-sm" href="/admin.html" style="border-color:#2563eb;color:#2563eb">课程管理</a>
+    <a class="btn btn-ghost btn-sm" href="/admin-users.html">用户管理</a>
+    <a class="btn btn-ghost btn-sm" href="/admin-stats.html">数据概览</a>
+    <span id="who"></span>
+    <a class="btn btn-ghost btn-sm" href="/password.html">改密码</a>
+    <button class="btn btn-ghost btn-sm" id="out">退出</button>
+  </div>
+</div></nav>
+
+<div class="wrap">
+  <div class="page-title">课程管理</div>
+  <div class="page-sub" id="sub">正在加载…</div>
+
+  <div class="stats">
+    <div class="stat"><div class="k">课程总数</div><div class="v" id="s1">—</div></div>
+    <div class="stat"><div class="k">教师总数</div><div class="v" id="s2">—</div></div>
+    <div class="stat"><div class="k">注册学生</div><div class="v" id="s3">—</div></div>
+    <div class="stat"><div class="k">选课总人次</div><div class="v" id="s4">—</div></div>
+  </div>
+
+  <div class="toolbar">
+    <input class="input grow" id="kw" placeholder="搜索课程名或教师名…" style="max-width:340px">
+    <button class="btn btn-ghost" id="search">搜索</button>
+    <div style="flex:1"></div>
+    <button class="btn btn-primary" id="add">＋ 新增课程</button>
+  </div>
+
+  <div id="box"></div>
+  <div class="pager" id="pager"></div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="dialog">
+    <button class="close" id="x">✕</button>
+    <h3 id="ftitle">新增课程</h3>
+    <div class="sub" id="fsub">课程号由系统自动分配</div>
+    <div class="form">
+      <div class="full">
+        <label>课程名称 <span class="req">*</span></label>
+        <input class="input" id="f_name" placeholder="例如：编译原理">
+      </div>
+      <div>
+        <label>授课教师 <span class="req">*</span></label>
+        <select id="f_tid"><option value="">请选择</option></select>
+      </div>
+      <div>
+        <label>学分 <span class="req">*</span></label>
+        <input class="input" id="f_credit" type="number" min="1" max="10" value="3">
+      </div>
+      <div>
+        <label>容量 <span class="req">*</span></label>
+        <input class="input" id="f_cap" type="number" min="1" max="10000" value="120">
+      </div>
+      <div>
+       <label>上课时间</label>
+        <input class="input" id="f_sched" placeholder="例如：周二 第3-4节">
+      </div>
+      <div class="full">
+        <label>上课地点</label>
+        <input class="input" id="f_loc" placeholder="例如：教3-201">
+      </div>
+      <div class="full">
+        <label>课程简介</label>
+        <textarea id="f_intro" placeholder="一两句话说明这门课讲什么、考核方式如何"></textarea>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="btn btn-ghost" id="cancel">取消</button>
+      <button class="btn btn-primary" id="save">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => (n||0).toLocaleString();
+function toast(m,t=''){const e=$('#toast');e.textContent=m;e.className='toast show '+t;
+  clearTimeout(e._t);e._t=setTimeout(()=>e.className='toast '+t,2600);}
+
+let PAGE = 1, KW = '', TEACHERS = [], EDITING = null;
+
+(async () => {
+  const r = await fetch('/api/me');
+  if (r.status === 401) return location.href = '/login.html';
+  const me = await r.json();
+  if (me.role !== 'admin') { alert('请用管理员账号登录'); return location.href = '/login.html'; }
+  $('#who').textContent = me.name;
+  await loadTeachers();
+  loadStats();
+  load();
+})();
+
+
+async function loadTeachers(){
+  const j = await (await fetch('/api/teacher-list')).json();
+  TEACHERS = j.items || [];
+  const sel = $('#f_tid');
+  sel.innerHTML = '<option value="">请选择</option>' +
+    TEACHERS.map(t=>`<option value="${t.id}">${esc(t.name)}（${esc(t.title||'')} · ${esc(t.dept||'')}）</option>`).join('');
+}
+
+async function loadStats(){
+  const j = await (await fetch('/api/admin-stats')).json();
+  if (j.code !== 0) return;
+  $('#s1').textContent = fmt(j.courses);
+  $('#s2').textContent = fmt(j.teachers);
+  $('#s3').textContent = fmt(j.students);
+  $('#s4').textContent = fmt(j.enrolled);
+}
+
+
+async function load(){
+  const q = new URLSearchParams({page:PAGE, size:12, kw:KW});
+  const j = await (await fetch('/api/admin-courses?' + q)).json();
+  if (j.code !== 0) { $('#sub').textContent = j.msg || '加载失败'; return; }
+  $('#sub').textContent = `共 ${j.total} 门课程，第 ${j.page} / ${j.pages} 页`;
+
+  if (!j.items.length) {
+    $('#box').innerHTML = '<div class="empty"><div class="ico">📚</div>没有匹配的课程</div>';
+    $('#pager').innerHTML = '';
+    return;
+  }
+
+  $('#box').innerHTML = `<table class="table">
+    <thead><tr>
+      <th>课程号</th><th>课程名称</th><th>教师</th><th>学分</th>
+      <th>时间 / 地点</th><th>已选 / 容量</th><th style="text-align:right">操作</th>
+    </tr></thead><tbody>${j.items.map(c=>`<tr>
+      <td class="cid">${c.course_id}</td>
+      <td><b>${esc(c.name)}</b></td>
+      <td>${esc(c.teacher||'—')}</td>
+      <td>${c.credit}</td>
+      <td style="font-size:13px;color:#4b5563">${esc(c.schedule||'—')}<br>
+          <span style="color:var(--muted)">${esc(c.location||'')}</span></td>
+      <td><b>${fmt(c.picked)}</b> / ${fmt(c.capacity)}</td>
+      <td><div class="ops">
+        <button class="btn btn-ghost btn-sm" data-edit="${c.course_id}">编辑</button>
+        <button class="btn btn-ghost btn-sm" data-del="${c.course_id}" data-name="${esc(c.name)}">删除</button>
+      </div></td>
+    </tr>`).join('')}</tbody></table>`;
+
+  $('#box').querySelectorAll('[data-edit]').forEach(b=>{
+    b.onclick = () => openForm(j.items.find(x=>x.course_id == b.dataset.edit));
+  });
+  $('#box').querySelectorAll('[data-del]').forEach(b=>{
+    b.onclick = () => del(b.dataset.del, b.dataset.name);
+  });
+
+ 
+ // 分页
+  const p = $('#pager'); p.innerHTML = '';
+  const add = (label, page, dis) => {
+    const btn = document.createElement('button');
+    btn.textContent = label; btn.disabled = !!dis;
+    if (page === PAGE) btn.className = 'on';
+    if (!dis) btn.onclick = () => { PAGE = page; load(); window.scrollTo({top:0,behavior:'smooth'}); };
+    p.appendChild(btn);
+  };
+  add('上一页', PAGE-1, PAGE<=1);
+  const from = Math.max(1, PAGE-2), to = Math.min(j.pages, PAGE+2);
+  for (let i=from; i<=to; i++) add(String(i), i, false);
+  add('下一页', PAGE+1, PAGE>=j.pages);
+}
+
+function openForm(c){
+  EDITING = c || null;
+  $('#ftitle').textContent = c ? '编辑课程' : '新增课程';
+  $('#fsub').textContent = c ? ('课程号 ' + c.course_id + '，容量不能小于当前已选人数 ' + c.picked)
+                              : '课程号由系统自动分配（当前最大号 + 1）';
+  $('#f_name').value = c ? c.name : '';
+  $('#f_tid').value = c ? (c.teacher_id || '') : '';
+  $('#f_credit').value = c ? c.credit : 3;
+  $('#f_cap').value = c ? c.capacity : 120;
+  $('#f_sched').value = c ? (c.schedule || '') : '';
+  $('#f_loc').value = c ? (c.location || '') : '';
+  $('#f_intro').value = c ? (c.intro || '') : '';
+  $('#modal').classList.add('show');
+  setTimeout(()=>$('#f_name').focus(), 60);
+}
+
+$('#add').onclick = () => openForm(null);
+$('#x').onclick = $('#cancel').onclick = () => $('#modal').classList.remove('show');
+$('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').classList.remove('show'); };
+
+$('#save').onclick = async () => {
+  const body = {
+    course_id: EDITING ? EDITING.course_id : 0,
+    name: $('#f_name').value.trim(),
+    teacher_id: parseInt($('#f_tid').value || '0', 10),
+    credit: parseInt($('#f_credit').value || '0', 10),
+    capacity: parseInt($('#f_cap').value || '0', 10),
+    schedule: $('#f_sched').value.trim(),
+    location: $('#f_loc').value.trim(),
+    intro: $('#f_intro').value.trim()
+  };
+  if (!body.name) return toast('请填课程名称', 'err');
+  if (!body.teacher_id) return toast('请选择授课教师', 'err');
+
+  const btn = $('#save'); btn.disabled = true; btn.textContent = '保存中…';
+  try {
+    const r = await fetch('/api/admin-course-save', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (j.code === 0) {
+      toast(j.msg, 'ok');
+      $('#modal').classList.remove('show');
+      PAGE = 1;
+      loadStats(); load();
+    } else toast(j.msg || '保存失败', 'err');
+  } catch(e) { toast('网络错误：' + e.message, 'err'); }
+  btn.disabled = false; btn.textContent = '保存';
+};
+async function del(cid, name){
+  if (!confirm(`确定删除「${name}」吗？\n有学生选课的课程会被拒绝删除。`)) return;
+  const r = await fetch('/api/admin-course-delete', {method:'POST',
+    headers:{'Content-Type':'application/json'}, body: JSON.stringify({course_id: parseInt(cid,10)})});
+  const j = await r.json();
+  if (j.code === 0) { toast('已删除', 'ok'); loadStats(); load(); }
+  else toast(j.msg || '删除失败', 'err');
+}
+
+$('#search').onclick = () => { PAGE = 1; KW = $('#kw').value.trim(); load(); };
+$('#kw').addEventListener('keydown', e => { if (e.key === 'Enter') { PAGE = 1; KW = $('#kw').value.trim(); load(); } });
+$('#out').onclick = async () => { await fetch('/api/logout'); location.href = '/login.html'; };
+</script>
+</body>
+</html>

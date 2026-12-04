@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据概览 · 教务选课系统</title>
+<link rel="stylesheet" href="/assets/app.css?v=20261204">
+<style>
+.stats{display:flex;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+.stat{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 24px;
+  box-shadow:var(--shadow);flex:1;min-width:160px}
+.stat .k{font-size:12px;color:var(--muted);margin-bottom:6px}
+.stat .v{font-size:24px;font-weight:700;color:var(--primary)}
+.stat .u{font-size:13px;color:var(--muted);font-weight:400;margin-left:2px}
+
+.card{background:#fff;border:1px solid var(--border);border-radius:12px;
+  box-shadow:var(--shadow);padding:22px 24px;margin-bottom:20px}
+.card h3{margin:0 0 4px;font-size:15px;color:var(--ink,#111827)}
+.card .hint{font-size:12.5px;color:var(--muted);margin-bottom:18px}
+
+.row{display:flex;align-items:center;gap:12px;margin-bottom:11px}
+.rk{width:22px;height:22px;border-radius:6px;background:#EFF6FF;color:#2563EB;
+  font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.rk.top{background:#FEF3C7;color:#B45309}
+.nm{width:200px;flex:0 0 auto;font-size:13.5px;color:var(--ink,#111827);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr{flex:1;height:22px;background:#F1F5F9;border-radius:6px;overflow:hidden;min-width:80px}
+.fi{height:100%;border-radius:6px;background:linear-gradient(90deg,#3B82F6,#2563EB);
+  transition:width .5s ease}
+.fi.g{background:linear-gradient(90deg,#34D399,#059669)}
+.val{width:88px;flex:0 0 auto;text-align:right;font-size:13px;font-weight:600;color:var(--ink,#111827)}
+.val small{color:var(--muted);font-weight:400;font-size:11.5px}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="nav-inner">
+  <div class="brand">🎓 教务选课系统<span>数据概览</span></div>
+  <div class="nav-right">
+    <a class="btn btn-ghost btn-sm" href="/admin.html">课程管理</a>
+    <a class="btn btn-ghost btn-sm" href="/admin-users.html">用户管理</a>
+    <button class="btn btn-ghost btn-sm" id="out">退出</button>
+  </div>
+</div></nav>
+
+<div class="wrap">
+  <div class="page-title">数据概览</div>
+  <div class="page-sub" id="sub">正在统计…</div>
+
+  <div class="stats">
+    <div class="stat"><div class="k">选课总人次</div><div class="v" id="s1">—</div></div>
+    <div class="stat"><div class="k">平均每门课</div><div class="v" id="s2">—<span class="u">人</span></div></div>
+    <div class="stat"><div class="k">最热门课程</div><div class="v" id="s3">—<span class="u">人</span></div></div>
+    <div class="stat"><div class="k">最少课程</div><div class="v" id="s4">—<span class="u">人</span></div></div>
+  </div>
+
+  <div class="card">
+    <h3>热门课程 Top 10</h3>
+    <div class="hint">按已选人数排序，括号内为课程容量</div>
+    <div id="top"></div>
+  </div>
+
+  <div class="card">
+    <h3>各院系选课人次</h3>
+    <div class="hint">按开课教师所属院系统计</div>
+    <div id="dept"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m,t=''){const e=$('#toast');e.textContent=m;e.className='toast show '+t;
+  clearTimeout(e._t);e._t=setTimeout(()=>e.className='toast '+t,2400);}
+
+function bar(rank, name, value, max, extra, green){
+  const pct = max > 0 ? Math.max(2, (value / max) * 100) : 2;
+  return `<div class="row">
+    <div class="rk ${rank <= 3 ? 'top' : ''}">${rank}</div>
+    <div class="nm" title="${esc(name)}">${esc(name)}</div>
+    <div class="tr"><div class="fi ${green ? 'g' : ''}" style="width:${pct}%"></div></div>
+    <div class="val">${value.toLocaleString()} <small>${extra}</small></div>
+  </div>`;
+}
+
+async function load(){
+  const r = await fetch('/api/admin-overview');
+  if (r.status === 403 || r.status === 401) return location.href = '/login.html';
+  const j = await r.json();
+  if (j.code !== 0) { toast(j.msg || '加载失败', 'err'); return; }
+
+  const s = j.summary || {};
+  $('#s1').textContent = Number(s.total || 0).toLocaleString();
+  $('#s2').textContent = s.avg_pick ?? '—';
+  $('#s3').textContent = s.max_pick ?? '—';
+  $('#s4').textContent = s.min_pick ?? '—';
+  $('#sub').textContent = `共 ${j.top.length ? j.top.length : 0} 门课程参与统计 · 数据来自 MySQL 从库`;
+
+  const maxTop = Math.max(1, ...j.top.map(x => Number(x.enrolled)));
+  $('#top').innerHTML = j.top.map((c, i) =>
+    bar(i + 1, c.name, Number(c.enrolled), maxTop, `/ ${c.capacity}`, false)
+  ).join('') || '<div style="color:var(--muted);font-size:13px">暂无数据</div>';
+
+  const maxDept = Math.max(1, ...j.dept.map(x => Number(x.n)));
+  $('#dept').innerHTML = j.dept.map((d, i) =>
+    bar(i + 1, d.dept, Number(d.n), maxDept, '人次', true)
+  ).join('') || '<div style="color:var(--muted);font-size:13px">暂无数据</div>';
+}
+
+$('#out').onclick = async () => { await fetch('/api/logout'); location.href = '/login.html'; };
+load();
+</script>
+</body>
+</html>

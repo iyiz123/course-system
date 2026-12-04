@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>注册 · 教务选课系统</title>
+<link rel="stylesheet" href="/assets/app.css?v=20261204">
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       background:linear-gradient(135deg,#eff6ff 0%,#f8fafc 55%,#eef2ff 100%);
+       font-family:system-ui,"Microsoft YaHei",sans-serif}
+  .card{width:430px;max-width:calc(100vw - 32px);background:#fff;border-radius:18px;padding:36px 34px;
+        box-shadow:0 18px 44px rgba(15,23,42,.10)}
+  .logo{width:56px;height:56px;border-radius:16px;background:#2563eb;display:flex;align-items:center;
+        justify-content:center;font-size:28px;margin:0 auto 16px}
+  h1{font-size:22px;text-align:center;margin:0 0 6px;color:#0f172a}
+  p.sub{text-align:center;color:#94a3b8;font-size:13px;margin:0 0 22px}
+  label{display:block;font-size:13px;color:#475569;margin:13px 0 6px}
+  input{width:100%;box-sizing:border-box;padding:11px 13px;border:1px solid #e2e8f0;border-radius:10px;
+        font-size:14px;outline:none;transition:.15s}
+  input:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+  button{width:100%;margin-top:22px;padding:12px;border:0;border-radius:10px;background:#2563eb;color:#fff;
+         font-size:15px;font-weight:600;cursor:pointer;transition:.15s}
+  button:hover{background:#1d4ed8}
+  button:disabled{opacity:.6;cursor:not-allowed}
+  .msg{margin-top:14px;font-size:13px;text-align:center;min-height:18px}
+  .msg.err{color:#dc2626}
+  .msg.ok{color:#16a34a}
+  .foot{text-align:center;margin-top:18px;font-size:13px;color:#64748b}
+  .foot a{color:#2563eb;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">🎓</div>
+  <h1>学生注册</h1>
+  <p class="sub">注册后即可登录选课</p>
+
+  <label for="sid">学号</label>
+  <input id="sid" placeholder="8 位数字，例如 20269999" autocomplete="username">
+
+  <label for="rname">姓名</label>
+  <input id="rname" placeholder="真实姓名">
+
+  <label for="pwd">密码</label>
+  <input id="pwd" type="password" placeholder="至少 8 位，含字母和数字" autocomplete="new-password">
+
+  <label for="pwd2">确认密码</label>
+  <input id="pwd2" type="password" placeholder="再输入一次" autocomplete="new-password">
+
+  <button id="btn">注 册</button>
+  <div class="msg" id="msg"></div>
+  <div class="foot">已有账号？<a href="/login.html">返回登录</a></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const show = (t, cls) => { const m = $('msg'); m.textContent = t; m.className = 'msg ' + (cls || ''); };
+
+async function submit(){
+  const sid = $('sid').value.trim();
+  const name = $('rname').value.trim();
+  const pwd = $('pwd').value;
+  const pwd2 = $('pwd2').value;
+
+  if (!/^\d{8}$/.test(sid)) return show('学号必须是 8 位数字', 'err');
+  if (name.length < 2 || name.length > 10) return show('姓名需 2—10 个字', 'err');
+  if (pwd.length < 8) return show('密码至少 8 位', 'err');
+  if (!/[A-Za-z]/.test(pwd) || !/\d/.test(pwd)) return show('密码需同时包含字母和数字', 'err');
+  if (pwd !== pwd2) return show('两次输入的密码不一致', 'err');
+
+  $('btn').disabled = true; $('btn').textContent = '提交中…';
+  try {
+    const r = await fetch('/api/register', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({student_id: sid, real_name: name, password: pwd})
+    });
+    const j = await r.json();
+    if (j.code === 0) {
+      show('注册成功，正在进入系统…', 'ok');
+      setTimeout(() => location.href = '/student.html', 900);
+    } else {
+      show(j.msg || '注册失败', 'err');
+    }
+  } catch (e) {
+    show('网络异常：' + e, 'err');
+  } finally {
+    $('btn').disabled = false; $('btn').textContent = '注 册';
+  }
+}
+
+$('btn').onclick = submit;
+document.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+</script>
+</body>
+</html>

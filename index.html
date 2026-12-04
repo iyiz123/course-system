@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>教务选课系统</title>
+<style>
+ body{font-family:system-ui,"Microsoft YaHei";margin:40px;color:#222}
+ table{border-collapse:collapse;width:100%;max-width:900px}
+ th,td{border:1px solid #ddd;padding:8px;text-align:left}
+ th{background:#dce6f2}
+ button{padding:4px 12px;cursor:pointer}
+ .ok{color:#2e7d32}.err{color:#c62828}
+</style></head><body>
+<h2>教务选课系统 · 课程列表</h2>
+<p id="meta">加载中…</p>
+<table><thead><tr><th>课程</th><th>教师</th><th>学分</th><th>余量</th><th>操作</th></tr></thead>
+<tbody id="rows"></tbody></table>
+<script>
+async function load(){
+  const t0 = performance.now();
+  const r = await fetch('/api/courses?page=1', {cache:'no-store'});
+  const j = await r.json();
+  document.getElementById('meta').textContent =
+    `缓存:${r.headers.get('X-Cache')}  节点:${r.headers.get('X-Node')}  ` +
+    `耗时:${(performance.now()-t0).toFixed(1)} ms`;
+  document.getElementById('rows').innerHTML = j.items.map(c=>`
+    <tr><td>${c.course_id} ${c.name}</td><td>${c.teacher}</td><td>${c.credit}</td>
+    <td>${c.remain}</td>
+    <td><button onclick="pick(${c.course_id})">选课</button></td></tr>`).join('');
+}
+async function pick(cid){
+  const sid = 's' + Date.now().toString().slice(-6);
+  const r = await fetch('/api/enroll', {method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({student_id: sid, course_id: cid})});
+  const j = await r.json();
+  alert(j.code === 0 ? '选课成功' : ('失败：' + j.msg));
+  load();
+}
+load();
+</script></body></html>

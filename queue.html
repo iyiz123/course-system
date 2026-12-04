@@ -1,0 +1,62 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>选课排队中</title>
+<style>
+body{font-family:system-ui,"Microsoft YaHei";display:flex;align-items:center;justify-content:center;
+height:100vh;margin:0;background:#f6f8fb;color:#233}
+.box{background:#fff;padding:44px 52px;border-radius:14px;text-align:center;
+box-shadow:0 2px 18px rgba(0,0,0,.08);min-width:340px}
+h1{font-size:22px;color:#1f3b63;margin:0 0 10px}
+p{color:#666;font-size:14px;margin:6px 0}
+.n{font-size:32px;color:#1f3b63;font-weight:700;margin:14px 0}
+.ok{color:#1a7f37}.fail{color:#c0392b}
+input{padding:9px 12px;border:1px solid #d5dbe3;border-radius:8px;width:120px;margin-right:8px}
+button{padding:9px 18px;border:0;border-radius:8px;background:#1f3b63;color:#fff;cursor:pointer}
+</style></head><body><div class="box">
+<h1 id="t">正在为您排队</h1>
+<p>系统当前访问人数较多，已自动排队，请勿关闭页面</p>
+<div class="n" id="n">第 1 次尝试</div>
+<p id="r">等待中…</p>
+<p style="margin-top:18px">
+学号 <input id="sid" value="s20260001"> 课程 <input id="cid" value="1001" style="width:80px">
+</p>
+<p><button onclick="start()">开始选课</button></p>
+</div>
+<script>
+let tries=0;
+async function once(){
+  const sid=document.getElementById('sid').value.trim();
+  const cid=parseInt(document.getElementById('cid').value,10);
+  const r=await fetch('/api/enroll',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({student_id:sid,course_id:cid})});
+  const j=await r.json();
+  return {status:r.status,...j};
+}
+async function start(){
+  tries=0; document.getElementById('t').textContent='正在为您排队';
+  document.getElementById('t').className='';
+  while(tries<30){
+    tries++;
+    document.getElementById('n').textContent='第 '+tries+' 次尝试';
+    document.getElementById('r').textContent='等待中…';
+    let res;
+    try{ res=await once(); }catch(e){ res={status:0,msg:'网络错误'}; }
+    if(res.status===200){ 
+      document.getElementById('t').textContent='选课成功';
+      document.getElementById('t').className='ok';
+      document.getElementById('r').textContent=res.msg||'ok'; return; }
+    if(res.status===409){ 
+      document.getElementById('t').textContent='选课失败';
+      document.getElementById('t').className='fail';
+      document.getElementById('r').textContent=res.msg||'请勿重复提交'; return; }
+    if(res.status===202){ 
+      document.getElementById('r').textContent=res.msg+'（'+res.retry_after+' 秒后重试）';
+      await new Promise(r=>setTimeout(r,res.retry_after*1000)); continue; }
+    document.getElementById('t').textContent='出错';
+    document.getElementById('t').className='fail';
+    document.getElementById('r').textContent=res.msg||('HTTP '+res.status); return;
+  }
+  document.getElementById('t').textContent='排队超时'; 
+  document.getElementById('t').className='fail';
+}
+</script></body></html>
