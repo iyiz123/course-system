@@ -1,5 +1,10 @@
-*.log
+# 测试与临时文件
+tests/
 *.bak
 *.bak-*
-.DS_Store
-static/*.json
+*.orig
+*.swp
+# 上传与运行时产物
+uploads/*
+!uploads/.gitkeep
+*.log

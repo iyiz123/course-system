@@ -80,7 +80,8 @@ body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
   .course-card h3{font-size:15px}
 
   .toolbar{flex-direction:column;gap:10px}
-  .toolbar .input,.toolbar select.input{flex:1 1 auto;width:100%}
+  /* 注意：flex-direction:column 时 flex-grow 作用在“高度”上，会把输入框/下拉拉得很高 */
+  .toolbar .input,.toolbar select.input{flex:0 0 auto;width:100%}
 
   .hero{padding:22px 18px;border-radius:14px}
   .hero h1{font-size:21px}
@@ -96,6 +97,7 @@ body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
   .tavatar{width:44px;height:44px;flex:0 0 44px;font-size:18px}
 
   .stats{flex-direction:column;gap:12px}
+  .stats .stat{flex:0 0 auto}   /* 同上：避免统计卡被纵向撑高 */
   .stat{padding:14px 18px}
   .stat .v{font-size:20px}
 
@@ -107,8 +109,13 @@ body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
 }
 /* 手机竖屏 */
 @media (max-width: 480px){
-  .brand{font-size:15px}
+  .brand{font-size:15px;white-space:nowrap}
   .nav-right #who{display:none}
+  /* 窄屏导航换行：品牌一行、按钮一行，避免 5 个页签挤成一团 */
+  .nav-inner{flex-wrap:wrap;height:auto;padding:8px 12px;gap:6px}
+  .brand{width:100%}
+  .nav-right{width:100%;justify-content:flex-start;gap:6px}
+  .nav-right .btn{padding:5px 9px;font-size:12px}
   .hero h1{font-size:19px}
   .pager button{min-width:32px;padding:5px 8px}
   .toast{left:14px;right:14px;transform:translateY(-20px)}

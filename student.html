@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>课程列表 · 教务选课系统</title>
-<link rel="stylesheet" href="/assets/app.css?v=20261204">
+<link rel="stylesheet" href="/assets/app.css?v=20261204b">
 <script src="/assets/common.js?v=20261204"></script>
 <style>
 .toolbar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px}
 .toolbar .input{flex:1;min-width:200px}
-.toolbar select.input{flex:0 0 180px}
+.toolbar select.input{flex:0 0 auto;width:180px}
+@media (max-width:768px){.toolbar select.input{width:100%}}
 .remain{font-size:12px;color:var(--muted)}
 .remain b{color:var(--text);font-weight:600}
 .pager{display:flex;gap:8px;justify-content:center;margin-top:28px;flex-wrap:wrap}
