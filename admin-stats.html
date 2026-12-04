@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>数据概览 · 教务选课系统</title>
 <link rel="stylesheet" href="/assets/app.css?v=20261204">
+<script src="/assets/common.js?v=20261204"></script>
 <style>
 .stats{display:flex;gap:16px;margin-bottom:24px;flex-wrap:wrap}
 .stat{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 24px;
@@ -68,10 +69,6 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const $ = s => document.querySelector(s);
-const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function toast(m,t=''){const e=$('#toast');e.textContent=m;e.className='toast show '+t;
-  clearTimeout(e._t);e._t=setTimeout(()=>e.className='toast '+t,2400);}
 
 function bar(rank, name, value, max, extra, green){
   const pct = max > 0 ? Math.max(2, (value / max) * 100) : 2;
