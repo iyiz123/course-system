@@ -1,0 +1,11 @@
+[Unit]
+Description=Run course-guard every 60 seconds
+
+[Timer]
+OnBootSec=60
+OnUnitActiveSec=60
+AccuracySec=5s
+Unit=course-guard.service
+
+[Install]
+WantedBy=timers.target

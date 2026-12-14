@@ -1,0 +1,54 @@
+*************************** 1. row ***************************
+       Table: course
+Create Table: CREATE TABLE `course` (
+  `course_id` int NOT NULL,
+  `name` varchar(64) NOT NULL,
+  `teacher` varchar(32) NOT NULL,
+  `teacher_id` int DEFAULT NULL,
+  `intro` varchar(500) DEFAULT NULL,
+  `schedule` varchar(64) DEFAULT NULL,
+  `location` varchar(64) DEFAULT NULL,
+  `credit` tinyint NOT NULL,
+  `capacity` int NOT NULL,
+  `enrolled` int NOT NULL DEFAULT '0',
+  PRIMARY KEY (`course_id`),
+  KEY `idx_enrolled` (`enrolled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+*************************** 1. row ***************************
+       Table: users
+Create Table: CREATE TABLE `users` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `username` varchar(32) NOT NULL,
+  `password_hash` varchar(255) NOT NULL,
+  `role` enum('student','teacher','admin') NOT NULL,
+  `real_name` varchar(32) NOT NULL,
+  `student_id` varchar(32) DEFAULT NULL,
+  `teacher_id` int DEFAULT NULL,
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `username` (`username`),
+  KEY `idx_role` (`role`)
+) ENGINE=InnoDB AUTO_INCREMENT=4387 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+*************************** 1. row ***************************
+       Table: enroll
+Create Table: CREATE TABLE `enroll` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `student_id` varchar(32) NOT NULL,
+  `course_id` int NOT NULL,
+  `status` enum('selected','dropped') NOT NULL DEFAULT 'selected',
+  `score` decimal(4,1) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_student_course` (`student_id`,`course_id`),
+  KEY `idx_course` (`course_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=16435 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+*************************** 1. row ***************************
+       Table: teacher
+Create Table: CREATE TABLE `teacher` (
+  `id` int NOT NULL,
+  `name` varchar(32) NOT NULL,
+  `title` varchar(32) DEFAULT NULL,
+  `dept` varchar(64) DEFAULT NULL,
+  `intro` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci

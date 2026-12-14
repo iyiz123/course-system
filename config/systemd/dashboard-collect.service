@@ -1,0 +1,6 @@
+[Unit]
+Description=Course Dashboard Collect
+
+[Service]
+Type=oneshot
+ExecStart=/opt/dashboard/collect.sh

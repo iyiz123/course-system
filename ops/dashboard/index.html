@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>教务选课系统 · 运维中心</title>
+<style>
+:root{
+  --primary:#2563eb; --bg:#f5f7fa; --card:#fff; --line:#e5e7eb;
+  --text:#1f2937; --muted:#6b7280; --ok:#16a34a; --bad:#dc2626; --warn:#d97706;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);padding:20px 26px 36px}
+header{display:flex;align-items:baseline;gap:14px;margin-bottom:14px}
+h1{font-size:21px;font-weight:700}
+.sub{color:var(--muted);font-size:13px}
+.spacer{flex:1}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)} .dot.unk{background:#cbd5e1}
+
+/* 告警横幅 */
+.banner{display:flex;align-items:center;gap:14px;border-radius:12px;padding:14px 18px;margin-bottom:14px;border:1px solid}
+.banner.ok{background:#f0fdf4;border-color:#bbf7d0}
+.banner.p3{background:#fffbeb;border-color:#fde68a}
+.banner.p2{background:#fff7ed;border-color:#fed7aa}
+.banner.p1{background:#fef2f2;border-color:#fecaca;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.25)}50%{box-shadow:0 0 0 8px rgba(220,38,38,0)}}
+.bicon{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+       font-size:18px;font-weight:700;color:#fff;flex:none}
+.banner.ok .bicon{background:var(--ok)}
+.banner.p3 .bicon{background:var(--warn)}
+.banner.p2 .bicon{background:#ea580c}
+.banner.p1 .bicon{background:var(--bad)}
+.btitle{font-size:15px;font-weight:700;margin-bottom:3px}
+.bdesc{font-size:13px;color:#4b5563}
+
+/* 告警明细 */
+.alerts{margin-bottom:16px}
+.alert{background:var(--card);border:1px solid var(--line);border-left-width:4px;border-radius:10px;
+       padding:12px 16px;margin-bottom:8px}
+.alert.p1{border-left-color:var(--bad)}
+.alert.p2{border-left-color:#ea580c}
+.alert.p3{border-left-color:var(--warn)}
+.ahead{display:flex;align-items:center;gap:9px;margin-bottom:6px}
+.lv{font-size:11px;color:#fff;padding:2px 8px;border-radius:5px;font-weight:600}
+.alert.p1 .lv{background:var(--bad)} .alert.p2 .lv{background:#ea580c} .alert.p3 .lv{background:var(--warn)}
+.ahead b{font-size:14px}
+.atime{color:var(--muted);font-size:12px;margin-left:auto}
+.adetail{font-size:13px;color:#374151;margin-bottom:5px}
+.aaction{font-size:12.5px;color:#1d4ed8;background:#eff6ff;padding:6px 10px;border-radius:6px}
+
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 17px}
+.card .k{font-size:13px;color:var(--muted);margin-bottom:7px}
+.card .v{font-size:25px;font-weight:700;line-height:1.1}
+.card .u{font-size:14px;color:var(--muted);font-weight:400;margin-left:3px}
+
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 17px;margin-bottom:15px}
+.panel h2{font-size:15px;font-weight:600;margin-bottom:11px;display:flex;align-items:center;gap:8px}
+.panel h2 .tag{font-size:11px;font-weight:400;color:var(--muted);background:#f1f5f9;padding:2px 7px;border-radius:5px}
+
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:12.5px;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 8px;border-bottom:1px solid #f1f5f9}
+tr:last-child td{border-bottom:none}
+tr.badrow{background:#fef2f2}
+td.name{font-weight:600}
+td.role{color:var(--muted);font-size:12.5px}
+td.num{font-variant-numeric:tabular-nums}
+
+.two{display:grid;grid-template-columns:1fr 1.1fr;gap:15px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:13.5px}
+.kv .k{color:var(--muted)}
+.kv .v{font-weight:600;font-variant-numeric:tabular-nums}
+
+pre{font-family:Consolas,Menlo,monospace;font-size:12.5px;line-height:1.6;
+    background:#fafbfc;border:1px solid var(--line);border-radius:8px;
+    padding:10px 12px;max-height:210px;overflow:auto;white-space:pre-wrap;color:#374151}
+pre .t{color:var(--muted)} pre .f{color:var(--bad)} pre .a{color:var(--warn)} pre .r{color:var(--ok)}
+
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:4px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>教务选课系统 · 运维中心</h1>
+  <span class="sub" id="sub">正在加载…</span>
+  <span class="spacer"></span>
+  <span class="sub" id="clock"></span>
+</header>
+
+<div id="banner" class="banner ok">
+  <div class="bicon">✓</div>
+  <div class="btext"><div class="btitle">正在检测…</div><div class="bdesc"></div></div>
+</div>
+
+<div class="alerts" id="alerts"></div>
+
+<div class="cards">
+  <div class="card"><div class="k">入口累计请求</div><div class="v" id="req">–</div></div>
+  <div class="card"><div class="k">后端健康</div><div class="v" id="up">–</div></div>
+  <div class="card"><div class="k">Redis 缓存命中率</div><div class="v" id="hit">–</div></div>
+  <div class="card"><div class="k">Redis 内存占用</div><div class="v" id="rmem">–</div></div>
+</div>
+
+<div class="panel">
+  <h2>节点健康矩阵 <span class="tag">9 台虚拟机 · 入口主备 · 每 60 秒心跳一次</span></h2>
+  <table>
+    <thead><tr>
+      <th>节点</th><th>角色</th><th>VIP</th><th>HAProxy</th><th>Nginx</th><th>PHP-FPM</th>
+      <th>Redis</th><th>MySQL</th><th>负载</th><th>磁盘</th><th>内存</th>
+    </tr></thead>
+    <tbody id="nodes"></tbody>
+  </table>
+</div>
+
+<div class="two">
+  <div class="panel">
+    <h2>数据层状态</h2>
+    <div class="kv">
+      <span class="k">主从 IO 线程</span><span class="v" id="rio">–</span>
+      <span class="k">主从 SQL 线程</span><span class="v" id="rsql">–</span>
+      <span class="k">复制延迟</span><span class="v" id="rlag">–</span>
+      <span class="k">已执行 GTID</span><span class="v" id="rgtid" style="font-size:11.5px;font-weight:400;word-break:break-all">–</span>
+      <span class="k">主库累计查询</span><span class="v" id="mq">–</span>
+      <span class="k">主库 QPS</span><span class="v" id="mqps">–</span>
+      <span class="k">Redis 命中 / 未命中</span><span class="v" id="rhit">–</span>
+      <span class="k">本机负载 / 内存</span><span class="v" id="sys">–</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>自愈记录 <span class="tag">系统自动处理过的故障</span></h2>
+    <pre id="guard">（暂无自愈记录，说明一切正常）</pre>
+  </div>
+</div>
+
+<footer id="foot">–</footer>
+
+<script>
+let prev = null;
+const $ = s => document.querySelector(s);
+
+function dot(s){
+  const c = s === 'active' ? 'ok' : (s === 'unknown' ? 'unk' : 'bad');
+  return `<span class="dot ${c}"></span>`;
+}
+function vipCell(n){
+  if(n.vip === null || n.vip === undefined) return '<span style="color:#cbd5e1">—</span>';
+  return n.vip ? '<span class="dot ok"></span>持有' : '<span style="color:#94a3b8">待命</span>';
+}
+function svcCell(svcs, name){
+  const hit = svcs.find(x => x.n === name);
+  if(!hit) return '<span style="color:#cbd5e1">—</span>';
+  return dot(hit.s) + (hit.s === 'active' ? '正常' : (hit.s === 'unknown' ? '未知' : '异常'));
+}
+
+function renderBanner(a, nodes){
+  const b = $('#banner');
+  const n = a.active.length;
+  if(n === 0){
+    b.className = 'banner ok';
+    b.innerHTML = `<div class="bicon">✓</div><div class="btext">
+      <div class="btitle">系统运行正常</div>
+      <div class="bdesc">${(nodes||[]).length} 台节点纳管 · 入口 VIP 归属正常 · 主从复制正常 · 无待处理告警</div></div>`;
+  } else {
+    const lv = a.p1 > 0 ? 'p1' : (a.p2 > 0 ? 'p2' : 'p3');
+    const label = a.p1 > 0 ? '致命故障' : (a.p2 > 0 ? '严重故障' : '警告');
+    b.className = 'banner ' + lv;
+    b.innerHTML = `<div class="bicon">!</div><div class="btext">
+      <div class="btitle">${n} 项${label}需要处理</div>
+      <div class="bdesc">${a.active.map(x => x.title).join('；')}</div></div>`;
+  }
+}
+
+function renderAlerts(a){
+  const box = $('#alerts');
+  if(a.active.length === 0){
+    const r = a.recent || [];
+    box.innerHTML = r.length
+      ? `<div class="panel" style="margin-bottom:0"><h2>最近恢复的故障 <span class="tag">已自动或人工恢复</span></h2>
+          <table><tbody>${r.slice(0,5).map(x => `<tr>
+            <td class="name">${x.title}</td>
+            <td class="role">${x.since}</td>
+            <td class="role">→ ${x.recovered}</td>
+            <td><span class="dot ok"></span>已恢复</td></tr>`).join('')}</tbody></table></div>`
+      : '';
+    return;
+  }
+  box.innerHTML = a.active.map(x => `
+    <div class="alert p${x.level}">
+      <div class="ahead"><span class="lv">${x.level_name}</span><b>${x.title}</b>
+        <span class="atime">开始于 ${x.since}</span></div>
+      <div class="adetail">${x.detail}</div>
+      <div class="aaction">处置建议：${x.action}</div>
+    </div>`).join('');
+}
+
+async function tick(){
+  try{
+    const [r1, r2] = await Promise.all([
+      fetch('metrics.json?t=' + Date.now()),
+      fetch('alerts.json?t=' + Date.now())
+    ]);
+    const d = await r1.json();
+    const a = await r2.json();
+
+    $('#sub').textContent = '最后心跳 ' + d.time + '　·　耗时 ' + d.cost + ' 秒　·　每 15 秒刷新';
+
+    renderBanner(a, d.nodes);
+    renderAlerts(a);
+
+    $('#req').textContent = d.haproxy.req.toLocaleString();
+    $('#up').innerHTML = `<span style="color:${d.haproxy.down>0?'var(--bad)':'var(--ok)'}">`
+      + d.haproxy.up + ' 台正常</span><span class="u">'
+      + (d.haproxy.down ? '　' + d.haproxy.down + ' 台离线' : '') + '</span>';
+
+    const rate = d.redis.rate;
+    $('#hit').innerHTML = `<span style="color:${rate>=70?'var(--ok)':'var(--warn)'}">`
+      + rate.toFixed(1) + '</span><span class="u">%</span>';
+    $('#rmem').textContent = d.redis.mem;
+
+    $('#nodes').innerHTML = d.nodes.map(n => {
+      const bad = n.svcs.some(x => x.s !== 'active');
+      const loadNum = parseFloat(n.load);
+      const loadColor = (!isNaN(loadNum) && loadNum > 4) ? 'var(--warn)' : 'inherit';
+      const diskNum = parseInt(n.disk);
+      const diskColor = (!isNaN(diskNum) && diskNum >= 85) ? 'var(--bad)' : 'inherit';
+      return `<tr class="${bad ? 'badrow' : ''}">
+        <td class="name">${n.name}<span style="color:#cbd5e1;font-weight:400"> .${n.ip}</span></td>
+        <td class="role">${n.role}</td>
+        <td>${vipCell(n)}</td>
+        <td>${svcCell(n.svcs,'haproxy')}</td>
+        <td>${svcCell(n.svcs,'nginx')}</td>
+        <td>${svcCell(n.svcs,'php-fpm')}</td>
+        <td>${svcCell(n.svcs,'redis')}</td>
+        <td>${svcCell(n.svcs,'mysqld')}</td>
+        <td class="num" style="color:${loadColor}">${n.load}</td>
+        <td class="num" style="color:${diskColor}">${n.disk}</td>
+        <td class="num">${n.mem}</td>
+      </tr>`;
+    }).join('');
+
+    const ok = v => v === 'Yes' ? 'var(--ok)' : 'var(--bad)';
+    $('#rio').innerHTML = `<span style="color:${ok(d.replica.io)}">${d.replica.io}</span>`;
+    $('#rsql').innerHTML = `<span style="color:${ok(d.replica.sql)}">${d.replica.sql}</span>`;
+    const lag = parseInt(d.replica.lag);
+    $('#rlag').innerHTML = `<span style="color:${(!isNaN(lag)&&lag>60)?'var(--bad)':'var(--ok)'}">`
+      + (isNaN(lag) ? d.replica.lag : lag + ' 秒') + '</span>';
+    $('#rgtid').textContent = d.replica.gtid || '–';
+    $('#mq').textContent = d.mysql.questions.toLocaleString();
+    $('#rhit').textContent = d.redis.hits.toLocaleString() + ' / ' + d.redis.misses.toLocaleString();
+    $('#sys').textContent = d.sys.load + ' / ' + d.sys.mem_pct + '%';
+
+    if(prev && prev.mysql.questions !== undefined){
+      const dt = Math.max(1, d.ts - prev.ts);
+      const q = Math.max(0, (d.mysql.questions - prev.mysql.questions) / dt);
+      $('#mqps').textContent = q.toFixed(1);
+    } else {
+      $('#mqps').textContent = '等下一次采样';
+    }
+
+    const g = d.guard || [];
+    $('#guard').innerHTML = g.length
+      ? g.map(line => {
+          const cls = line.includes('故障') ? 'f' : (line.includes('告警') || line.includes('熔断')) ? 'a' : line.includes('结果') ? 'r' : 't';
+          return `<span class="${cls}">${line}</span>`;
+        }).join('\n')
+      : '（暂无自愈记录，说明一切正常）';
+
+    $('#foot').textContent = '心跳源：HAProxy Stats · Redis INFO · MySQL STATUS · systemctl · 端到端探测　|　采集间隔 60 秒';
+    prev = d;
+  }catch(e){
+    $('#sub').textContent = '读取失败：' + e.message + '（检查看板服务是否运行）';
+  }
+}
+tick();
+setInterval(tick, 15000);
+setInterval(() => { $('#clock').textContent = new Date().toLocaleTimeString('zh-CN'); }, 1000);
+</script>
+</body>
+</html>

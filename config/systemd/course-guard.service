@@ -1,0 +1,9 @@
+[Unit]
+Description=Course System Self-Healing Guard
+Documentation=manual:course-guard
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/course-guard.sh
+Nice=10
