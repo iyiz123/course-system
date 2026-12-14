@@ -1,39 +1,30 @@
-<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8">
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="0; url=/login.html">
 <title>教务选课系统</title>
 <style>
- body{font-family:system-ui,"Microsoft YaHei";margin:40px;color:#222}
- table{border-collapse:collapse;width:100%;max-width:900px}
- th,td{border:1px solid #ddd;padding:8px;text-align:left}
- th{background:#dce6f2}
- button{padding:4px 12px;cursor:pointer}
- .ok{color:#2e7d32}.err{color:#c62828}
-</style></head><body>
-<h2>教务选课系统 · 课程列表</h2>
-<p id="meta">加载中…</p>
-<table><thead><tr><th>课程</th><th>教师</th><th>学分</th><th>余量</th><th>操作</th></tr></thead>
-<tbody id="rows"></tbody></table>
-<script>
-async function load(){
-  const t0 = performance.now();
-  const r = await fetch('/api/courses?page=1', {cache:'no-store'});
-  const j = await r.json();
-  document.getElementById('meta').textContent =
-    `缓存:${r.headers.get('X-Cache')}  节点:${r.headers.get('X-Node')}  ` +
-    `耗时:${(performance.now()-t0).toFixed(1)} ms`;
-  document.getElementById('rows').innerHTML = j.items.map(c=>`
-    <tr><td>${c.course_id} ${c.name}</td><td>${c.teacher}</td><td>${c.credit}</td>
-    <td>${c.remain}</td>
-    <td><button onclick="pick(${c.course_id})">选课</button></td></tr>`).join('');
-}
-async function pick(cid){
-  const sid = 's' + Date.now().toString().slice(-6);
-  const r = await fetch('/api/enroll', {method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({student_id: sid, course_id: cid})});
-  const j = await r.json();
-  alert(j.code === 0 ? '选课成功' : ('失败：' + j.msg));
-  load();
-}
-load();
-</script></body></html>
+  html,body{height:100%;margin:0}
+  body{display:flex;align-items:center;justify-content:center;
+       background:linear-gradient(135deg,#eef2ff 0%,#f7f8fa 55%,#e0f2fe 100%);
+       font:15px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;color:#334155}
+  .box{text-align:center}
+  .logo{width:56px;height:56px;border-radius:14px;background:#2563eb;color:#fff;
+        display:flex;align-items:center;justify-content:center;font-size:28px;
+        margin:0 auto 14px;box-shadow:0 8px 20px rgba(37,99,235,.28)}
+  .txt{font-size:14px;color:#64748b}
+  a{color:#2563eb;text-decoration:none}
+  a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="logo">🎓</div>
+    <div class="txt">正在进入教务选课系统…</div>
+    <div class="txt" style="margin-top:8px"><a href="/login.html">如果没有自动跳转，点这里</a></div>
+  </div>
+  <script>location.replace('/login.html');</script>
+</body>
+</html>
